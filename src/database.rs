@@ -14,6 +14,7 @@ pub async fn ensure_indexes(database: &Database) -> Result<(), mongodb::error::E
     let payments = database.collection::<mongodb::bson::Document>("payments");
     let runs = database.collection::<mongodb::bson::Document>("reconciliation_runs");
     let discrepancies = database.collection::<mongodb::bson::Document>("discrepancies");
+    let processed_events = database.collection::<mongodb::bson::Document>("processed_events");
 
     orders
         .create_index(
@@ -95,6 +96,23 @@ pub async fn ensure_indexes(database: &Database) -> Result<(), mongodb::error::E
                 .options(
                     IndexOptions::builder()
                         .name("ix_discrepancies_order_created".to_string())
+                        .build(),
+                )
+                .build(),
+        )
+        .await?;
+
+    processed_events
+        .create_index(
+            IndexModel::builder()
+                .keys(doc! {
+                    "source": 1,
+                    "event_id": 1
+                })
+                .options(
+                    IndexOptions::builder()
+                        .unique(true)
+                        .name("uq_processed_events_source_event_id".to_string())
                         .build(),
                 )
                 .build(),

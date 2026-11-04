@@ -3,6 +3,7 @@ pub mod orders;
 pub mod payments;
 pub mod reconciliation_report;
 pub mod reconciliation_runs;
+pub mod webhooks;
 
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
 use mongodb::{Database, bson::doc};
@@ -74,6 +75,10 @@ pub fn create_router(state: AppState) -> Router {
         .route(
             "/api/v1/reports/reconciliation",
             get(reconciliation_report::get_reconciliation_report),
+        )
+        .route(
+            "/api/v1/webhooks/hookrelay",
+            axum::routing::post(webhooks::receive_hookrelay_event),
         )
         .with_state(state)
 }
