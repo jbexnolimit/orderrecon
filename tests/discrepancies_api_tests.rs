@@ -8,7 +8,7 @@ use mongodb::{
 };
 use orderrecon::{
     database,
-    routes::{AppState, create_router},
+    routes::{AppState, create_test_router},
 };
 use serde_json::{Value, json};
 use std::{env, error::Error};
@@ -44,7 +44,7 @@ async fn test_database() -> Result<Database, Box<dyn Error>> {
 }
 
 async fn test_app() -> Result<axum::Router, Box<dyn Error>> {
-    Ok(create_router(AppState {
+    Ok(create_test_router(AppState {
         database: test_database().await?,
     }))
 }
@@ -98,7 +98,7 @@ async fn list_discrepancies_returns_paginated_results() -> Result<(), Box<dyn Er
     let database = test_database().await?;
     insert_test_discrepancy(&database).await?;
 
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
     let request = Request::builder()
         .method("GET")
         .uri("/api/v1/discrepancies?status=open&limit=5")
@@ -160,7 +160,7 @@ async fn get_discrepancy_rejects_invalid_id() -> Result<(), Box<dyn Error>> {
 async fn resolve_discrepancy_updates_status_and_note() -> Result<(), Box<dyn Error>> {
     let database = test_database().await?;
     let id = insert_test_discrepancy(&database).await?;
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
 
     let (status, body) = send_json(
         app,
@@ -187,7 +187,7 @@ async fn resolve_discrepancy_updates_status_and_note() -> Result<(), Box<dyn Err
 async fn resolve_discrepancy_rejects_invalid_status() -> Result<(), Box<dyn Error>> {
     let database = test_database().await?;
     let id = insert_test_discrepancy(&database).await?;
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
 
     let (status, body) = send_json(
         app,

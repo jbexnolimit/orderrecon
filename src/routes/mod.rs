@@ -39,7 +39,7 @@ async fn health(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
     }
 }
 
-pub fn create_router(state: AppState) -> Router {
+pub fn create_test_router(state: AppState) -> Router {
     Router::new()
         .route("/api/v1/health", get(health))
         .route(
@@ -81,6 +81,15 @@ pub fn create_router(state: AppState) -> Router {
             axum::routing::post(webhooks::receive_hookrelay_event),
         )
         .with_state(state)
+}
+
+/// Builds the production router with authorization enforced on matched routes.
+/// Use create_test_router only for isolated business-logic tests.
+pub fn create_router(state: AppState, security: crate::security::SecurityState) -> Router {
+    create_test_router(state).route_layer(axum::middleware::from_fn_with_state(
+        security,
+        crate::security::enforce_security,
+    ))
 }
 
 async fn create_reconciliation_run(

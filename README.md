@@ -135,30 +135,55 @@ Create a `.env` file in the project root:
 
 ```env
 APP_HOST=127.0.0.1
-APP_PORT=8001
+APP_PORT=8000
 MONGODB_URI=mongodb://127.0.0.1:27017
 MONGODB_DATABASE=orderrecon
+GATEKEEPER_URL=http://127.0.0.1:8001
+HOOKRELAY_SHARED_SECRET=replace-with-a-long-random-secret
 RUST_LOG=orderrecon=debug,tower_http=debug
 ```
 
-Keep `.env` out of version control. Use appropriate credentials and configuration when deploying outside local development.
+`GATEKEEPER_URL` must point to the running Gatekeeper service. Gatekeeper defaults to
+`http://127.0.0.1:8001`; verify its `BIND_ADDR` if you have changed that setting.
+
+`HOOKRELAY_SHARED_SECRET` must be a long, randomly generated secret. Configure the
+same secret in the trusted HookRelay caller, which must send it in the
+`X-HookRelay-Secret` request header. Do not commit real secrets or share them in logs.
+
+`GATEKEEPER_URL` is the base URL used for permission checks. The default local
+Gatekeeper address is `http://127.0.0.1:8001`. Gatekeeper and its database must be
+ready before authenticated requests can succeed.
+
+Keep `.env` out of version control. Use HTTPS for service-to-service traffic across
+machine or network boundaries, and use appropriate credentials outside local development.
 
 ## Running Locally
 
 1. Ensure MongoDB is running.
-2. Start the application from the project root:
+2. Start Gatekeeper using its own configuration and confirm it is listening on
+   the address configured by `BIND_ADDR` (default `127.0.0.1:8001`).
+3. Create or update OrderRecon's root `.env` using the configuration above.
+   Ensure `APP_PORT` does not conflict with Gatekeeper's port.
+4. Start OrderRecon from the project root:
 
    ```bash
    cargo run
    ```
 
-3. Check the health endpoint:
+5. Check OrderRecon's health endpoint:
 
    ```bash
-   curl http://127.0.0.1:8001/api/v1/health
+   curl http://127.0.0.1:8000/api/v1/health
    ```
 
-The example configuration uses port `8000`.
+The health endpoint is public. The production router applies security middleware
+to registered API routes. Protected endpoints require a valid bearer access token
+and the corresponding Gatekeeper permission. The HookRelay webhook instead uses the
+dedicated `X-HookRelay-Secret` header.
+
+OrderRecon fails closed when Gatekeeper is unavailable or returns an unexpected
+response. The isolated business-logic test router is intended for tests; production
+startup uses the security-protected router.
 
 ## API Reference
 
@@ -166,19 +191,20 @@ All endpoints use the `/api/v1` prefix.
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Check API health |
-| POST | `/orders` | Create an order |
-| GET | `/orders` | List orders |
-| GET | `/orders/{order_ref}` | Retrieve an order |
-| POST | `/payments/import` | Import payment transactions |
-| GET | `/payments` | List payments |
-| POST | `/reconciliation-runs` | Execute reconciliation |
-| GET | `/reconciliation-runs` | List reconciliation runs |
-| GET | `/reconciliation-runs/{run_id}` | Retrieve a reconciliation run |
-| GET | `/discrepancies` | List and filter discrepancies |
-| GET | `/discrepancies/{id}` | Retrieve a discrepancy |
-| PATCH | `/discrepancies/{id}/resolution` | Resolve or ignore a discrepancy |
-| GET | `/reports/reconciliation` | Retrieve reconciliation report data |
+| GET | `/api/v1/health` | Check API health (public) |
+| POST | `/api/v1/orders` | Create an order — `orders.create` |
+| GET | `/api/v1/orders` | List orders — `orders.read` |
+| GET | `/api/v1/orders/{order_ref}` | Retrieve an order — `orders.read` |
+| POST | `/api/v1/payments/import` | Import payment transactions — `payments.import` |
+| GET | `/api/v1/payments` | List payments — `payments.read` |
+| POST | `/api/v1/reconciliation-runs` | Execute reconciliation — `reconciliation.execute` |
+| GET | `/api/v1/reconciliation-runs` | List reconciliation runs — `reconciliation.read` |
+| GET | `/api/v1/reconciliation-runs/{id}` | Retrieve a reconciliation run — `reconciliation.read` |
+| GET | `/api/v1/discrepancies` | List and filter discrepancies — `discrepancies.read` |
+| GET | `/api/v1/discrepancies/{id}` | Retrieve a discrepancy — `discrepancies.read` |
+| PATCH | `/api/v1/discrepancies/{id}/resolution` | Resolve or ignore a discrepancy — `discrepancies.resolve` |
+| GET | `/api/v1/reports/reconciliation` | Retrieve report data — `reports.read` |
+| POST | `/api/v1/webhooks/hookrelay` | Receive HookRelay events — `X-HookRelay-Secret` header |
 
 ### Create an Order
 
@@ -317,31 +343,28 @@ The repository includes a Postman collection at:
 To use it:
 
 1. Open Postman and import the collection JSON file.
-2. Confirm the API is running at `http://127.0.0.1:8001`, or update the `baseUrl` collection variable.
+2. Confirm OrderRecon is running at `http://127.0.0.1:8000` (or your configured `APP_PORT`), and update the `baseUrl` collection variable if needed.
 3. Run the standard workflow to create an order, import its matching payment, and execute reconciliation.
 4. Run the **Mismatch Demo** folder in order to demonstrate an amount mismatch, retrieve its discrepancy, and resolve it.
 
 The mismatch demo creates an order for PHP 1,500.00 and imports a captured payment for PHP 1,200.00. The expected difference is PHP 300.00.
-## Current Scope and Limitations
+## Security and Current Scope
 
-OrderRecon is an API-first backend project focused on order and payment reconciliation, discrepancy tracking, and reporting.
+OrderRecon is an API-first backend for order/payment reconciliation, discrepancy
+tracking, and reporting. The production router uses security middleware backed by
+Gatekeeper authorization. Protected routes map to explicit permissions; missing or
+invalid authentication is rejected, insufficient permissions are forbidden, and
+Gatekeeper failures fail closed. The health endpoint is public.
 
-The current scope includes:
-- Creating and retrieving orders.
-- Importing payment records through the API.
-- Running reconciliation on demand.
-- Identifying and reviewing discrepancies.
-- Resolving or ignoring discrepancies with a resolution note.
-- Retrieving reconciliation summaries and reports.
+The HookRelay webhook is authenticated separately using the configured
+`X-HookRelay-Secret` header. Keep this value private and configure it only in the
+trusted caller. Repeated event identifiers support idempotent replay handling.
 
-The current implementation does not include a frontend dashboard.
+The current implementation does not include a frontend dashboard or background
+job queue. Reconciliation runs execute synchronously through the API request.
+Automated payment-provider integrations, scheduled reconciliation, further
+operational safeguards, monitoring, and production hardening remain future work.
 
-Potential future improvements include:
-- Authentication and authorization.
-- Automated payment-provider integrations and scheduled reconciliation.
-- Rate limiting and additional operational safeguards.
-- Production deployment, monitoring, and alerting.
-- Additional integration and end-to-end tests.
-
-These are potential improvements, not claims that they are already implemented.
-
+The configuration examples use loopback addresses for local development. Before
+remote deployment, configure HTTPS, review network exposure and secret management,
+and run tests against an isolated test environment.

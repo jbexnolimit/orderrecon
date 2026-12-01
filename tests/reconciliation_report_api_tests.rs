@@ -8,7 +8,7 @@ use mongodb::{
 };
 use orderrecon::{
     database,
-    routes::{AppState, create_router},
+    routes::{AppState, create_test_router},
 };
 use serde_json::Value;
 use std::{env, error::Error};
@@ -64,7 +64,7 @@ fn run_document(status: &str) -> mongodb::bson::Document {
 #[tokio::test]
 async fn report_returns_400_for_invalid_run_id() -> Result<(), Box<dyn Error>> {
     let database = test_database().await?;
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
 
     let request = Request::builder()
         .method("GET")
@@ -85,7 +85,7 @@ async fn report_returns_400_for_invalid_run_id() -> Result<(), Box<dyn Error>> {
 #[tokio::test]
 async fn report_returns_404_for_missing_run() -> Result<(), Box<dyn Error>> {
     let database = test_database().await?;
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
     let unknown_id = ObjectId::new();
 
     let request = Request::builder()
@@ -114,7 +114,7 @@ async fn report_rejects_incomplete_run() -> Result<(), Box<dyn Error>> {
     let result = runs.insert_one(run_document("running")).await?;
 
     let run_id = result.inserted_id.as_object_id().unwrap();
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
 
     let request = Request::builder()
         .method("GET")
@@ -140,7 +140,7 @@ async fn report_returns_summary_for_completed_run() -> Result<(), Box<dyn Error>
     let result = runs.insert_one(run_document("completed")).await?;
 
     let run_id = result.inserted_id.as_object_id().unwrap();
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
 
     let request = Request::builder()
         .method("GET")

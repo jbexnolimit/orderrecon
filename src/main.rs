@@ -1,4 +1,6 @@
-use orderrecon::{config, database, routes};
+use orderrecon::{
+    config, database, gatekeeper::GatekeeperAuthorizer, routes, security::SecurityState,
+};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -32,7 +34,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     tracing::info!(address = %address, "OrderRecon API is running");
 
-    axum::serve(listener, routes::create_router(state)).await?;
+    let authorizer = GatekeeperAuthorizer::new(config.gatekeeper_url)?;
+    let security = SecurityState {
+        authorizer,
+        hookrelay_shared_secret: config.hookrelay_shared_secret,
+    };
+
+    axum::serve(listener, routes::create_router(state, security)).await?;
 
     Ok(())
 }

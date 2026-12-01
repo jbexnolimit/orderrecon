@@ -5,7 +5,7 @@ use axum::{
 use mongodb::{Client, Database, bson::doc};
 use orderrecon::{
     database,
-    routes::{AppState, create_router},
+    routes::{AppState, create_test_router},
 };
 use serde_json::{Value, json};
 use std::{env, error::Error};
@@ -41,7 +41,7 @@ async fn test_database() -> Result<Database, Box<dyn Error>> {
 }
 
 async fn test_app() -> Result<axum::Router, Box<dyn Error>> {
-    Ok(create_router(AppState {
+    Ok(create_test_router(AppState {
         database: test_database().await?,
     }))
 }

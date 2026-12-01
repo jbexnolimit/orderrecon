@@ -8,7 +8,7 @@ use mongodb::{
 };
 use orderrecon::{
     database,
-    routes::{AppState, create_router},
+    routes::{AppState, create_test_router},
 };
 use serde_json::Value;
 use std::{env, error::Error};
@@ -68,7 +68,7 @@ async fn list_reconciliation_runs_returns_paginated_results() -> Result<(), Box<
 
     collection.insert_one(completed_run_document()).await?;
 
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
     let request = Request::builder()
         .method("GET")
         .uri("/api/v1/reconciliation-runs?limit=5")
@@ -91,7 +91,7 @@ async fn list_reconciliation_runs_returns_paginated_results() -> Result<(), Box<
 #[tokio::test]
 async fn list_reconciliation_runs_rejects_invalid_pagination() -> Result<(), Box<dyn Error>> {
     let database = test_database().await?;
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
 
     let request = Request::builder()
         .method("GET")
@@ -112,7 +112,7 @@ async fn list_reconciliation_runs_rejects_invalid_pagination() -> Result<(), Box
 #[tokio::test]
 async fn get_reconciliation_run_rejects_invalid_id() -> Result<(), Box<dyn Error>> {
     let database = test_database().await?;
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
 
     let request = Request::builder()
         .method("GET")
@@ -133,7 +133,7 @@ async fn get_reconciliation_run_rejects_invalid_id() -> Result<(), Box<dyn Error
 #[tokio::test]
 async fn get_reconciliation_run_returns_404_when_missing() -> Result<(), Box<dyn Error>> {
     let database = test_database().await?;
-    let app = create_router(AppState { database });
+    let app = create_test_router(AppState { database });
     let unknown_id = ObjectId::new();
 
     let request = Request::builder()
