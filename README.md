@@ -357,7 +357,7 @@ on 2026-12-02.
 ### Automated verification
 
 - `ORDERRECON_TEST_DATABASE=orderrecon_test cargo test`:
-  50 tests passed, 0 failed.
+  55 tests passed, 0 failed.
 - `cargo check --all-targets`: passed.
 - Gatekeeper `cargo test`: 82 tests passed, 0 failed.
 - Gatekeeper `cargo check --all-targets`: passed.
@@ -376,7 +376,7 @@ on 2026-12-02.
 - After Gatekeeper restarted, both services became healthy again, and
   unauthenticated access remained blocked with HTTP 401.
 
-The combined automated suites reported 132 passing tests and no failures.
+The combined automated suites reported 137 passing tests and no failures.
 These results document the checks performed in the local development
 environment; they do not constitute a production security certification.
 
