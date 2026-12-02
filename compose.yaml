@@ -1,0 +1,62 @@
+name: orderrecon
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    env_file:
+      - .env.mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+    volumes:
+      - orderrecon_mongo_data:/data/db
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mongosh --quiet --username "$$MONGO_INITDB_ROOT_USERNAME" --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+    networks:
+      - database
+
+  orderrecon:
+    image: orderrecon:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env.docker
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: "8002"
+      GATEKEEPER_URL: http://gatekeeper:8001
+      RUST_LOG: info
+    ports:
+      - "127.0.0.1:8002:8002"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8002/api/v1/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - database
+      - shared_auth
+
+volumes:
+  orderrecon_mongo_data:
+    external: true
+    name: orderrecon-local_mongo_data
+
+networks:
+  database:
+    internal: true
+  shared_auth:
+    external: true
+    name: app_auth_shared

@@ -348,6 +348,53 @@ To use it:
 4. Run the **Mismatch Demo** folder in order to demonstrate an amount mismatch, retrieve its discrepancy, and resolve it.
 
 The mismatch demo creates an order for PHP 1,500.00 and imports a captured payment for PHP 1,200.00. The expected difference is PHP 300.00.
+
+## Integration Validation (2026-12-02)
+
+The local integration between OrderRecon and Gatekeeper was validated
+on 2026-12-02.
+
+### Automated verification
+
+- `ORDERRECON_TEST_DATABASE=orderrecon_test cargo test`:
+  50 tests passed, 0 failed.
+- `cargo check --all-targets`: passed.
+- Gatekeeper `cargo test`: 82 tests passed, 0 failed.
+- Gatekeeper `cargo check --all-targets`: passed.
+
+### Live integration checks
+
+- OrderRecon health returned HTTP 200 with MongoDB connected.
+- Gatekeeper readiness returned HTTP 200 with PostgreSQL connected.
+- Requests without bearer tokens were rejected with HTTP 401.
+- An authorized account read orders successfully (HTTP 200).
+- An authenticated account without `orders.read` was denied with HTTP 403
+  and `PERMISSION_DENIED`.
+- When Gatekeeper was stopped, an authenticated orders request returned
+  HTTP 503 with `AUTHORIZATION_UNAVAILABLE`; OrderRecon did not grant access
+  while authorization was unavailable.
+- After Gatekeeper restarted, both services became healthy again, and
+  unauthenticated access remained blocked with HTTP 401.
+
+The combined automated suites reported 132 passing tests and no failures.
+These results document the checks performed in the local development
+environment; they do not constitute a production security certification.
+
+Before production deployment, review HTTPS for remote communication, network
+exposure, secret management, monitoring, and other operational safeguards.
+
+Reproduce the automated checks from each repository root:
+
+```bash
+# OrderRecon (uses an isolated test database)
+ORDERRECON_TEST_DATABASE=orderrecon_test cargo test
+cargo check --all-targets
+
+# Gatekeeper
+cargo test
+cargo check --all-targets
+```
+
 ## Security and Current Scope
 
 OrderRecon is an API-first backend for order/payment reconciliation, discrepancy
